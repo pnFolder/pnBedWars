@@ -1,0 +1,9 @@
+name: pnBedWars
+version: '${version}'
+
+main: dev.inventorytype.pnBedWars.BukkitPlugin
+api-version: '1.21.11'
+load: POSTWORLD
+
+authors: [ inventorytype ]
+website: https://discord.gg/Ay6byVT8X2
