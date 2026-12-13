@@ -35,6 +35,12 @@ class Countdown(
         bar.name(Component.text("До начала: $left"))
         bar.progress(left.toFloat() / total)
         players().forEach { it.showBossBar(bar) }
+        if (left <= 5) {
+            players().forEach {
+                it.playSound(it.location, org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f)
+                it.sendActionBar(Component.text("Старт через $left"))
+            }
+        }
         left--
     }
 

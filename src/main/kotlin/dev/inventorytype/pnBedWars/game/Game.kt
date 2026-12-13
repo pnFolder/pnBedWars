@@ -28,6 +28,9 @@ class Game(private val plugin: Plugin, private val arena: Arena, private val onE
 
     private val placed = mutableSetOf<Location>()
 
+    /** Выбывшие игроки (кровать сломана, умерли): наблюдают за матчем, пока он идёт. */
+    private val eliminated = mutableSetOf<UUID>()
+
 
     private fun teamOf(player: Player) = teams.firstOrNull { player.uniqueId in it.players }
 
@@ -182,7 +185,8 @@ class Game(private val plugin: Plugin, private val arena: Arena, private val onE
         if (team.bedAlive) return          // кровать цела, возродится
 
         team.players.remove(player.uniqueId)
-        player.sendMessage("Ты выбыл!")
+        eliminated.add(player.uniqueId)
+        player.sendMessage("Ты выбыл! Можешь наблюдать за матчем, пока он идёт.")
         Sidebar.hide(player)
         updateBoard()
         plugin.server.scheduler.runTask(plugin, Runnable { checkWin() })
@@ -235,6 +239,12 @@ class Game(private val plugin: Plugin, private val arena: Arena, private val onE
 
     fun respawned(player: Player) {
         if (state != GameState.RUNNING) return
+        if (player.uniqueId in eliminated) {
+            // Выбывший не возрождается: наблюдает с лобби арены.
+            player.gameMode = GameMode.SPECTATOR
+            world()?.let { player.teleport(arena.lobby.toLocation(it)) }
+            return
+        }
         player.gameMode = GameMode.SPECTATOR
         player.showTitle(Title.title(Component.text("Ты умер"), Component.text("Возрождение через 5 секунд")))
 
@@ -269,10 +279,11 @@ class Game(private val plugin: Plugin, private val arena: Arena, private val onE
         return false
     }
 
-    fun has(player: UUID): Boolean = teams.any { player in it.players }
+    fun has(player: UUID): Boolean = teams.any { player in it.players } || player in eliminated
 
     fun leave(player: UUID): Boolean {
-        if (!teams.any { it.players.remove(player) }) return false
+        val wasEliminated = eliminated.remove(player)
+        if (!teams.any { it.players.remove(player) } && !wasEliminated) return false
 
         plugin.server.getPlayer(player)?.let {
             countdown.hide(it)
